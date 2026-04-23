@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CatExpand Erweiterung</title>
+    <style>
+        :root {
+            --primary-color: #4CAF50;
+            --secondary-color: #f0f0f0;
+            --button-color: #4CAF50;
+            --button-hover-color: #45a049;
+            --error-color: #f44336;
+            --font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body.dark {
+            --primary-color: #90caf9;
+            --secondary-color: #333;
+            --button-color: #90caf9;
+            --button-hover-color: #64b5f6;
+            --error-color: #ef9a9a;
+        }
+
+        body {
+            font-family: var(--font-family);
+            background-color: var(--secondary-color);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+        }
+
+        .container {
+            background: #fff;
+            padding: 30px;
+            margin: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            max-width: 600px;
+            width: 100%;
+        }
+
+        h1, h2 {
+            text-align: center;
+            color: var(--primary-color);
+        }
+
+        form {
+            display: flex;
+            flex-direction: column;
+        }
+
+        label {
+            margin-top: 15px;
+            font-weight: bold;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 10px;
+            margin-top: 5px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+            transition: border-color 0.3s;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            border-color: var(--primary-color);
+            outline: none;
+        }
+
+        .button-group {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            margin-top: 20px;
+        }
+
+        button {
+            background-color: var(--button-color);
+            color: white;
+            padding: 12px 20px;
+            margin: 5px 0;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            flex: 1 1 30%;
+            transition: background-color 0.3s;
+            font-size: 16px;
+        }
+
+        button:hover {
+            background-color: var(--button-hover-color);
+        }
+
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        pre {
+            background: #f9f9f9;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            margin-top: 20px;
+            font-size: 14px;
+        }
+
+        .alert {
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 4px;
+            display: none;
+        }
+
+        .alert.success {
+            background-color: #d4edda;
+            color: #155724;
+        }
+
+        .alert.error {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+
+        .error-message {
+            color: var(--error-color);
+            font-size: 0.9em;
+            display: none;
+        }
+
+        @media (max-width: 600px) {
+            .button-group {
+                flex-direction: column;
+            }
+
+            button {
+                flex: 1 1 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>CatExpand Erweiterung</h1>
+        <div class="button-group" style="justify-content:flex-end;">
+            <button type="button" id="themeToggle">Dark Mode</button>
+        </div>
+        <form id="marcForm" novalidate>
+            <label for="fieldNumber">Für welches Feld soll eine Erweiterung erstellt werden?</label>
+            <input type="text" id="fieldNumber" name="fieldNumber" placeholder="Feldnummer eingeben" required aria-required="true" title="Drei- oder vierstellige Feldnummer, z. B. 650">
+            <span class="error-message" id="fieldNumberError"></span>
+
+            <label for="ind1">Erster Indikator:</label>
+            <input type="text" id="ind1" name="ind1" placeholder="z. B. 0, 1, 2 oder leer lassen" title="Optionaler erster Indikator (ein Zeichen)">
+            <span class="error-message" id="ind1Error"></span>
+
+            <label for="ind2">Zweiter Indikator:</label>
+            <input type="text" id="ind2" name="ind2" placeholder="z. B. 0, 4 oder leer lassen" title="Optionaler zweiter Indikator (ein Zeichen)">
+            <span class="error-message" id="ind2Error"></span>
+
+            <label for="fieldValue">Eingabe Unterfelder:</label>
+            <textarea id="fieldValue" name="fieldValue" placeholder="z. B. $$a Schlagwort $$2 gnd" required aria-required="true" rows="4" title="Unterfelder im Format $$a Text $$2 Code"></textarea>
+            <span class="error-message" id="fieldValueError"></span>
+
+            <label for="extensionName">Name der Erweiterung:</label>
+            <input type="text" id="extensionName" name="extensionName" placeholder="z. B. 650 Sachschlagwort" title="Optionaler Name für die Erweiterung">
+            <span class="error-message" id="extensionNameError"></span>
+
+            <div class="button-group">
+                <button type="button" id="generateBtn">Erweiterung erstellen</button>
+                <button type="button" id="copyBtn" disabled>In Zwischenablage speichern</button>
+                <button type="button" id="resetBtn">Neue Erweiterung erstellen</button>
+            </div>
+
+            <div class="alert" id="alertBox"></div>
+        </form>
+
+        <h2>Erweiterung:</h2>
+        <pre id="output" aria-live="polite"></pre>
+
+        <h2>Vorschau:</h2>
+        <pre id="fullFieldPreview" aria-live="polite"></pre>
+
+        <h2>Gespeicherte Vorlagen:</h2>
+        <select id="templateList">
+            <option value="">Vorlage wählen ...</option>
+        </select>
+        <div class="button-group">
+            <button type="button" id="loadTemplateBtn">Vorlage laden</button>
+            <button type="button" id="saveTemplateBtn" disabled>Vorlage speichern</button>
+        </div>
+    </div>
+
+    <script src="parseSubfields.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const marcForm = document.getElementById('marcForm');
+            const generateBtn = document.getElementById('generateBtn');
+            const copyBtn = document.getElementById('copyBtn');
+            const resetBtn = document.getElementById('resetBtn');
+            const saveTemplateBtn = document.getElementById('saveTemplateBtn');
+            const loadTemplateBtn = document.getElementById('loadTemplateBtn');
+            const templateList = document.getElementById('templateList');
+            const themeToggle = document.getElementById('themeToggle');
+            const output = document.getElementById('output');
+            const fullFieldPreview = document.getElementById('fullFieldPreview');
+            const alertBox = document.getElementById('alertBox');
+
+            generateBtn.addEventListener('click', generateExtension);
+            copyBtn.addEventListener('click', copyToClipboard);
+            resetBtn.addEventListener('click', resetForm);
+            saveTemplateBtn.addEventListener('click', saveTemplate);
+            loadTemplateBtn.addEventListener('click', loadSelectedTemplate);
+            themeToggle.addEventListener('click', toggleTheme);
+
+            marcForm.fieldNumber.addEventListener('input', validateForm);
+            marcForm.ind1.addEventListener('input', validateForm);
+            marcForm.ind2.addEventListener('input', validateForm);
+            marcForm.fieldValue.addEventListener('input', () => { validateForm(); updatePreview(); });
+            marcForm.extensionName.addEventListener('input', validateForm);
+
+            loadTemplates();
+            updatePreview();
+
+            /**
+             * Verhindert hängenbleibende Browser-Tooltips auf "Tool entfernen" Buttons,
+             * wenn das Element direkt nach dem Klick aus dem DOM entfernt wird.
+             */
+            document.addEventListener('click', (event) => {
+                const removeToolElement = event.target.closest('[title="Tool entfernen"]');
+                if (!removeToolElement) return;
+
+                const originalTitle = removeToolElement.getAttribute('title');
+                removeToolElement.blur();
+                removeToolElement.removeAttribute('title');
+
+                requestAnimationFrame(() => {
+                    if (removeToolElement.isConnected && originalTitle) {
+                        removeToolElement.setAttribute('title', originalTitle);
+                    }
+                });
+            });
+
+            function showAlert(message, type = 'success') {
+                alertBox.textContent = message;
+                alertBox.className = `alert ${type}`;
+                alertBox.style.display = 'block';
+                setTimeout(() => {
+                    alertBox.style.display = 'none';
+                }, 3000);
+            }
+
+
+            function generateExtension() {
+                if (!validateForm()) {
+                    showAlert('Bitte korrigieren Sie die Fehler im Formular.', 'error');
+                    return;
+                }
+                const fieldNumber = marcForm.fieldNumber.value.trim();
+                const ind1 = marcForm.ind1.value.trim();
+                const ind2 = marcForm.ind2.value.trim();
+                const fieldValue = marcForm.fieldValue.value.trim();
+                let extensionName = marcForm.extensionName.value.trim();
+
+                if (!fieldNumber || !fieldValue) {
+                    showAlert('Bitte füllen Sie alle erforderlichen Felder aus.', 'error');
+                    return;
+                }
+
+                // Unterfelder parsen (erwartetes Format z. B.: $$a Schulbuch$$2 gnd-content)
+                const subfields = parseSubfields(fieldValue);
+                if (subfields.length === 0) {
+                    showAlert('Bitte geben Sie mindestens ein gültiges Unterfeld ein.', 'error');
+                    return;
+                }
+
+                // Regelname zusammenbauen, z. B.: add 655_7$$aSchulbuch$$2gnd-content
+                const subfieldString = subfields.map(sf => `$$${sf.code}${sf.value}`).join('');
+                const ruleName = `add ${fieldNumber}_${ind1}${ind2}${subfieldString}`;
+
+                // Falls kein Erweiterungsname eingegeben wurde, verwenden wir den Regelnamen
+                if (!extensionName) {
+                    extensionName = ruleName;
+                }
+
+                const outputData = {
+                    template: {
+                        name: extensionName,
+                        rules: [
+                            {
+                                type: "AddDataFieldRule",
+                                name: ruleName,
+                                arguments: {
+                                    tag: fieldNumber,
+                                    ind1: ind1 || "",
+                                    ind2: ind2 || "",
+                                    subfields: subfields
+                                }
+                            }
+                        ]
+                    }
+                };
+
+                output.textContent = JSON.stringify(outputData, null, 4);
+
+                updatePreview();
+
+                copyBtn.disabled = false;
+                saveTemplateBtn.disabled = false;
+                showAlert('Erweiterung erfolgreich erstellt.');
+            }
+
+            function copyToClipboard() {
+                const outputText = output.textContent;
+                if (outputText) {
+                    navigator.clipboard.writeText(outputText).then(() => {
+                        showAlert('Die Erweiterung wurde in die Zwischenablage kopiert!');
+                    }).catch(err => {
+                        showAlert('Fehler beim Kopieren in die Zwischenablage: ' + err, 'error');
+                    });
+                } else {
+                    showAlert('Es gibt keine Erweiterung zum Kopieren.', 'error');
+                }
+            }
+
+            function resetForm() {
+                marcForm.reset();
+                output.textContent = '';
+                fullFieldPreview.textContent = '';
+                copyBtn.disabled = true;
+                saveTemplateBtn.disabled = true;
+                showAlert('Formular zurückgesetzt.');
+            }
+
+            function updatePreview() {
+                const fieldNumber = marcForm.fieldNumber.value.trim();
+                const ind1 = marcForm.ind1.value.trim();
+                const ind2 = marcForm.ind2.value.trim();
+                const fieldValue = marcForm.fieldValue.value.trim();
+                const fullField = `[${fieldNumber}] [${ind1 || ' '}] [${ind2 || ' '}] [${fieldValue}]`;
+                fullFieldPreview.textContent = fullField;
+            }
+
+            function validateForm() {
+                let valid = true;
+                const fieldNumber = marcForm.fieldNumber.value.trim();
+                const ind1 = marcForm.ind1.value.trim();
+                const ind2 = marcForm.ind2.value.trim();
+                const fieldValue = marcForm.fieldValue.value.trim();
+
+                if (!fieldNumber) {
+                    document.getElementById('fieldNumberError').textContent = 'Feldnummer ist erforderlich';
+                    document.getElementById('fieldNumberError').style.display = 'block';
+                    valid = false;
+                } else if (!/^\d{3,4}$/.test(fieldNumber)) {
+                    document.getElementById('fieldNumberError').textContent = 'Ungültige Feldnummer';
+                    document.getElementById('fieldNumberError').style.display = 'block';
+                    valid = false;
+                } else {
+                    document.getElementById('fieldNumberError').style.display = 'none';
+                }
+
+                if (ind1.length > 1) {
+                    document.getElementById('ind1Error').textContent = 'Der erste Indikator darf nur ein Zeichen enthalten';
+                    document.getElementById('ind1Error').style.display = 'block';
+                    valid = false;
+                } else {
+                    document.getElementById('ind1Error').style.display = 'none';
+                }
+
+                if (ind2.length > 1) {
+                    document.getElementById('ind2Error').textContent = 'Der zweite Indikator darf nur ein Zeichen enthalten';
+                    document.getElementById('ind2Error').style.display = 'block';
+                    valid = false;
+                } else {
+                    document.getElementById('ind2Error').style.display = 'none';
+                }
+
+                const subfields = parseSubfields(fieldValue);
+                if (!fieldValue) {
+                    document.getElementById('fieldValueError').textContent = 'Mindestens ein Unterfeld ist erforderlich';
+                    document.getElementById('fieldValueError').style.display = 'block';
+                    valid = false;
+                } else if (subfields.length === 0) {
+                    document.getElementById('fieldValueError').textContent = 'Ungültiges Unterfeldformat';
+                    document.getElementById('fieldValueError').style.display = 'block';
+                    valid = false;
+                } else {
+                    document.getElementById('fieldValueError').style.display = 'none';
+                }
+                saveTemplateBtn.disabled = !valid;
+                return valid;
+            }
+
+            function toggleTheme() {
+                document.body.classList.toggle('dark');
+            }
+
+            function saveTemplate() {
+                if (!validateForm()) return;
+                const template = {
+                    fieldNumber: marcForm.fieldNumber.value.trim(),
+                    ind1: marcForm.ind1.value.trim(),
+                    ind2: marcForm.ind2.value.trim(),
+                    fieldValue: marcForm.fieldValue.value.trim(),
+                    extensionName: marcForm.extensionName.value.trim()
+                };
+                const templates = JSON.parse(localStorage.getItem('marcTemplates') || '[]');
+                templates.push(template);
+                localStorage.setItem('marcTemplates', JSON.stringify(templates));
+                loadTemplates();
+                showAlert('Vorlage gespeichert.');
+            }
+
+            function loadTemplates() {
+                const templates = JSON.parse(localStorage.getItem('marcTemplates') || '[]');
+                templateList.innerHTML = '<option value="">Vorlage wählen ...</option>';
+                templates.forEach((tpl, idx) => {
+                    const option = document.createElement('option');
+                    option.value = idx;
+                    option.textContent = tpl.extensionName || `Vorlage ${idx+1}`;
+                    templateList.appendChild(option);
+                });
+            }
+
+            function loadSelectedTemplate() {
+                const templates = JSON.parse(localStorage.getItem('marcTemplates') || '[]');
+                const idx = templateList.value;
+                if (idx === '') return;
+                const tpl = templates[idx];
+                marcForm.fieldNumber.value = tpl.fieldNumber;
+                marcForm.ind1.value = tpl.ind1;
+                marcForm.ind2.value = tpl.ind2;
+                marcForm.fieldValue.value = tpl.fieldValue;
+                marcForm.extensionName.value = tpl.extensionName;
+                updatePreview();
+                validateForm();
+                generateExtension();
+                showAlert('Vorlage geladen und Erweiterung erstellt.');
+            }
+        });
+    </script>
+</body>
+</html>
